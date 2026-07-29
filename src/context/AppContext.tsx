@@ -148,6 +148,7 @@ const safeSetItem = (key: string, value: string): void => {
 
 const ADMIN_EMAILS = [
   "alexfitnesshub@gmail.com",
+  "muzikworld08@gmail.com",
   (import.meta as any).env?.VITE_ADMIN_EMAIL || ""
 ].map(e => e.toLowerCase().trim()).filter(Boolean);
 

@@ -9,12 +9,148 @@ import { db } from "../lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
 
+interface FileValidationResult {
+  isValid: boolean;
+  error?: string;
+  fileTypeInfo: "gif" | "image" | "video" | "unknown";
+  fileSizeFormatted: string;
+}
+
+export function validateAdminMediaFile(file: File, maxSizeBytes: number = 15 * 1024 * 1024): FileValidationResult {
+  if (!file) {
+    return { isValid: false, error: "No file selected.", fileTypeInfo: "unknown", fileSizeFormatted: "0 B" };
+  }
+
+  const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+  const fileSizeFormatted = file.size < 1024 * 1024 
+    ? `${(file.size / 1024).toFixed(1)} KB` 
+    : `${sizeMB} MB`;
+
+  const fileNameLower = file.name.toLowerCase();
+  const fileTypeLower = file.type.toLowerCase();
+
+  const isGif = fileTypeLower === "image/gif" || fileNameLower.endsWith(".gif");
+  const isVideo = fileTypeLower.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(fileNameLower);
+  const isImage = fileTypeLower.startsWith("image/") || /\.(jpg|jpeg|png|webp|svg|gif)$/i.test(fileNameLower);
+
+  let fileTypeInfo: "gif" | "image" | "video" | "unknown" = "unknown";
+  if (isGif) {
+    fileTypeInfo = "gif";
+  } else if (isVideo) {
+    fileTypeInfo = "video";
+  } else if (isImage) {
+    fileTypeInfo = "image";
+  }
+
+  if (fileTypeInfo === "unknown") {
+    return {
+      isValid: false,
+      error: `Unsupported file format (${file.type || "unknown"}). Allowed formats: GIF, PNG, JPG, WEBP, MP4, WEBM.`,
+      fileTypeInfo,
+      fileSizeFormatted
+    };
+  }
+
+  if (file.size > maxSizeBytes) {
+    const limitMB = (maxSizeBytes / (1024 * 1024)).toFixed(0);
+    return {
+      isValid: false,
+      error: `File size (${fileSizeFormatted}) exceeds the ${limitMB}MB limit. Please compress your ${fileTypeInfo.toUpperCase()} before uploading.`,
+      fileTypeInfo,
+      fileSizeFormatted
+    };
+  }
+
+  return {
+    isValid: true,
+    fileTypeInfo,
+    fileSizeFormatted
+  };
+}
+
 export default function AdminDashboard() {
-  const { user, exercises, allSystemUsers, adminTogglePremium, adminUpdateUserTier, adminModifySubscription } = useApp();
+  const { user, exercises, allSystemUsers, adminTogglePremium, adminUpdateUserTier, adminModifySubscription, uploadExerciseMedia } = useApp();
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
   const [activeAdminTab, setActiveAdminTab] = useState<"directory" | "paystack">("directory");
+  const [uploadingExId, setUploadingExId] = useState<string | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadStage, setUploadStage] = useState<string>("");
+  const [uploadError, setUploadError] = useState<string>("");
+
+  const handleAdminFileUpload = async (exerciseId: string, file: File) => {
+    if (!file) return;
+    setUploadingExId(exerciseId);
+    setUploadError("");
+    setUploadProgress(5);
+    setUploadStage("Validating file format and size limits...");
+
+    const validation = validateAdminMediaFile(file);
+    if (!validation.isValid) {
+      const errMsg = validation.error || "File validation failed.";
+      setUploadError(errMsg);
+      setUploadStatus(errMsg);
+      setUploadStage("Validation Error");
+      setUploadProgress(0);
+      return;
+    }
+
+    setUploadProgress(15);
+    setUploadStage(`Reading ${validation.fileTypeInfo.toUpperCase()} (${validation.fileSizeFormatted})...`);
+
+    const reader = new FileReader();
+
+    reader.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const readPercent = Math.round((event.loaded / event.total) * 55);
+        setUploadProgress(15 + readPercent);
+        setUploadStage(`Reading ${validation.fileTypeInfo.toUpperCase()} buffer... ${Math.round((event.loaded / event.total) * 100)}%`);
+      }
+    };
+
+    reader.onerror = () => {
+      setUploadError("Failed to read file from storage.");
+      setUploadStatus("File reading error.");
+      setUploadStage("Read Failed");
+      setUploadProgress(0);
+    };
+
+    reader.onload = async (event) => {
+      if (event.target?.result) {
+        const mediaUrl = event.target.result as string;
+        const mediaType = validation.fileTypeInfo === "video" ? "video" : "image";
+
+        setUploadProgress(75);
+        setUploadStage("Saving custom GIF media asset to server & database...");
+
+        try {
+          await uploadExerciseMedia(exerciseId, mediaUrl, mediaType);
+          setUploadProgress(100);
+          setUploadStage("Upload completed successfully!");
+          setUploadStatus("Upload successful!");
+          setTimeout(() => {
+            setUploadingExId(null);
+            setUploadProgress(0);
+            setUploadStage("");
+            setUploadStatus("");
+            setUploadError("");
+          }, 4000);
+        } catch (err: any) {
+          const errMsg = err.message || err || "Upload failed.";
+          setUploadError(errMsg);
+          setUploadStatus("Upload failed: " + errMsg);
+          setUploadStage("Server Save Failed");
+        }
+      } else {
+        setUploadError("Failed to encode media source.");
+        setUploadStatus("Read error.");
+      }
+    };
+
+    reader.readAsDataURL(file);
+  };
 
   // Manual Enrollment Form States
   const [enrollUserUid, setEnrollUserUid] = useState("");
@@ -356,31 +492,101 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              {/* Real-time Upload Progress Bar & Status Feedback */}
+              {(uploadingExId || uploadStatus || uploadError || uploadProgress > 0) && (
+                <div className={`p-3 rounded-xl border transition-all ${
+                  uploadError
+                    ? "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400"
+                    : uploadProgress === 100
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                    : "bg-indigo-500/10 border-indigo-500/30 text-indigo-600 dark:text-indigo-400"
+                }`}>
+                  <div className="flex items-center justify-between text-[11px] font-bold font-mono mb-1.5">
+                    <span className="flex items-center gap-1.5 truncate pr-2">
+                      {uploadError ? (
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                      ) : uploadProgress === 100 ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500 shrink-0" />
+                      )}
+                      <span className="truncate">{uploadStage || uploadStatus}</span>
+                    </span>
+                    <span className="shrink-0 font-extrabold">{uploadProgress}%</span>
+                  </div>
+
+                  {/* Visual Progress Bar Track */}
+                  <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full transition-all duration-300 rounded-full ${
+                        uploadError 
+                          ? "bg-red-500" 
+                          : uploadProgress === 100 
+                          ? "bg-emerald-500" 
+                          : "bg-indigo-500"
+                      }`}
+                      style={{ width: `${Math.max(uploadProgress, 4)}%` }}
+                    />
+                  </div>
+
+                  {uploadError && (
+                    <p className="text-[10px] mt-1.5 font-sans text-red-500 font-semibold leading-tight">
+                      {uploadError}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                 {filteredExercises.map((ex) => (
-                  <div key={ex.id} className="p-2.5 border border-slate-100 dark:border-slate-900 rounded-lg flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-900 transition">
-                    <div className="truncate max-w-[200px]">
+                  <div key={ex.id} className="p-2.5 border border-slate-100 dark:border-slate-900 rounded-lg flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-900 transition gap-2">
+                    <div className="truncate flex-1 min-w-0">
                       <h5 className="font-semibold text-slate-900 dark:text-slate-200 truncate">{ex.name}</h5>
                       <span className="text-[9px] text-slate-400 font-mono italic">{ex.category}</span>
+                      {ex.customMediaUrl && (
+                        <span className="ml-1.5 text-[8px] font-mono font-bold text-emerald-500 bg-emerald-500/10 px-1 py-0.2 rounded uppercase">GIF Active</span>
+                      )}
                     </div>
 
-                    <button
-                      onClick={() => adminTogglePremium(ex.id)}
-                      title={ex.isPremium ? "Click to set standard FREE" : "Click to lock under PREMIUM"}
-                      className="flex items-center gap-1.5 focus:outline-none"
-                    >
-                      {ex.isPremium ? (
-                        <span className="flex items-center gap-1 text-emerald-400 font-mono text-[10px] font-bold">
-                          <ToggleRight className="w-6 h-6 text-emerald-500" />
-                          Premium
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-slate-400 font-mono text-[10px]">
-                          <ToggleLeft className="w-6 h-6" />
-                          Standard Lite
-                        </span>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {/* Upload GIF / Media Button */}
+                      <label 
+                        htmlFor={`admin-gif-upload-${ex.id}`}
+                        title="Upload demonstration GIF or video for this exercise"
+                        className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-600 dark:text-slate-300 text-[9px] font-mono font-bold uppercase rounded cursor-pointer transition flex items-center gap-1"
+                      >
+                        {uploadingExId === ex.id ? "..." : "Upload GIF"}
+                      </label>
+                      <input
+                        type="file"
+                        id={`admin-gif-upload-${ex.id}`}
+                        accept="image/*,video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handleAdminFileUpload(ex.id, e.target.files[0]);
+                          }
+                        }}
+                      />
+
+                      <button
+                        onClick={() => adminTogglePremium(ex.id)}
+                        title={ex.isPremium ? "Click to set standard FREE" : "Click to lock under PREMIUM"}
+                        className="flex items-center gap-1.5 focus:outline-none"
+                      >
+                        {ex.isPremium ? (
+                          <span className="flex items-center gap-1 text-emerald-400 font-mono text-[10px] font-bold">
+                            <ToggleRight className="w-6 h-6 text-emerald-500" />
+                            Premium
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-slate-400 font-mono text-[10px]">
+                            <ToggleLeft className="w-6 h-6" />
+                            Standard Lite
+                          </span>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

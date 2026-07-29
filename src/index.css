@@ -60,70 +60,96 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 
 /* Redesigned Typography sizes supporting responsive layout scaling */
 h1, .text-h1 {
-  font-size: 28px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  color: #2B2B2B !important;
-  letter-spacing: -0.02em !important;
-  line-height: 1.15 !important;
+  font-size: 1.375rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #2B2B2B;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 h2, .text-h2 {
-  font-size: 22px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  color: #2B2B2B !important;
-  letter-spacing: -0.02em !important;
-  line-height: 1.2 !important;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #2B2B2B;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 /* Workout Titles */
 .workout-title {
-  font-size: 20px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  color: #2B2B2B !important;
-  line-height: 1.2 !important;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #2B2B2B;
+  line-height: 1.2;
 }
 
 /* Normal text, equipment text, button text specifications */
 p, .text-normal {
-  font-size: 15px !important;
-  color: #707070 !important;
-  line-height: 1.5 !important;
+  font-size: 0.875rem;
+  color: #707070;
+  line-height: 1.5;
 }
 
 .text-equipment {
-  font-size: 14px !important;
-  color: #707070 !important;
+  font-size: 0.8125rem;
+  color: #707070;
 }
 
 button, .btn-text {
-  font-size: 14px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Dedicated Mobile Typography Scale (< 640px) */
+@media (max-width: 640px) {
+  h1, .text-h1 {
+    font-size: 1.25rem !important;
+    line-height: 1.2 !important;
+  }
+  h2, .text-h2 {
+    font-size: 1.05rem !important;
+    line-height: 1.25 !important;
+  }
+  .workout-title {
+    font-size: 0.95rem !important;
+    line-height: 1.25 !important;
+  }
+  p, .text-normal {
+    font-size: 0.8125rem !important;
+    line-height: 1.45 !important;
+  }
+  .text-equipment {
+    font-size: 0.75rem !important;
+  }
+  button, .btn-text {
+    font-size: 0.75rem !important;
+  }
 }
 
 /* Desktop and Tablet Enhancements (Media Query Breakpoint) */
 @media (min-width: 768px) {
   h1, .text-h1 {
-    font-size: 42px !important;
+    font-size: 2.25rem;
   }
   h2, .text-h2 {
-    font-size: 32px !important;
+    font-size: 1.75rem;
   }
   .workout-title {
-    font-size: 26px !important;
+    font-size: 1.375rem;
   }
   p, .text-normal {
-    font-size: 16px !important;
-    line-height: 1.6 !important;
+    font-size: 1rem;
+    line-height: 1.6;
   }
   .text-equipment {
-    font-size: 15px !important;
+    font-size: 0.875rem;
   }
   button, .btn-text {
-    font-size: 15px !important;
+    font-size: 0.875rem;
   }
 }
 

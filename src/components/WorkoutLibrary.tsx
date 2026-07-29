@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { useApp } from "../context/AppContext";
+import { useApp, isEmailAdmin } from "../context/AppContext";
 import { Exercise, PROGRAMS, Program, EXERCISES, getExerciseGifUrl } from "../data/exercises";
 import { WORKOUTS_DATABASE, WORKOUT_CATEGORIES_INFO, Workout, WorkoutExercise, getWorkoutMappedCategory } from "../data/workoutsData";
 import YouTubePlayer from "./video/YouTubePlayer";
@@ -1252,7 +1252,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
 
               {/* Manually upload custom demonstration GIF */}
-              {user?.email?.toLowerCase().trim() === "alexfitnesshub@gmail.com" && (
+              {(user?.role === "admin" || isEmailAdmin(user?.email) || user?.email?.toLowerCase().trim() === "alexfitnesshub@gmail.com" || user?.email?.toLowerCase().trim() === "muzikworld08@gmail.com") && (
                 <CustomPerformanceUpload 
                   exercise={selectedExercise} 
                   uploadExerciseMedia={uploadExerciseMedia} 
@@ -3380,7 +3380,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     </div>
 
                     {/* Manually upload custom demonstration GIF */}
-                    {user?.email?.toLowerCase().trim() === "alexfitnesshub@gmail.com" && (
+                    {(user?.role === "admin" || isEmailAdmin(user?.email) || user?.email?.toLowerCase().trim() === "alexfitnesshub@gmail.com" || user?.email?.toLowerCase().trim() === "muzikworld08@gmail.com") && (
                       <CustomPerformanceUpload 
                         exercise={selectedExercise} 
                         uploadExerciseMedia={uploadExerciseMedia} 
@@ -3976,11 +3976,16 @@ function CustomPerformanceUpload({
     }
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       if (event.target?.result) {
         const mediaUrl = event.target.result as string;
         const mediaType = isVideo ? "video" : "image";
-        uploadExerciseMedia(exercise.id, mediaUrl, mediaType);
+        try {
+          await uploadExerciseMedia(exercise.id, mediaUrl, mediaType);
+          setErrorMsg("");
+        } catch (err: any) {
+          setErrorMsg("Failed to upload custom media: " + (err.message || err));
+        }
       } else {
         setErrorMsg("Failed to read file.");
       }
@@ -4008,8 +4013,16 @@ function CustomPerformanceUpload({
     }
   };
 
-  const handleReset = () => {
-    uploadExerciseMedia(exercise.id, null);
+  const handleReset = async () => {
+    setLoading(true);
+    try {
+      await uploadExerciseMedia(exercise.id, null);
+      setErrorMsg("");
+    } catch (err: any) {
+      setErrorMsg("Failed to reset media: " + (err.message || err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

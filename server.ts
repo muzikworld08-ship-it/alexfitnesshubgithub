@@ -842,7 +842,14 @@ async function requireAdmin(req: any, res: any, next: any) {
   }
 
   // 0. Bypass database check for admin email
-  if (decoded.email && decoded.email.toLowerCase().trim() === "alexfitnesshub@gmail.com") {
+  const decodedEmail = (decoded.email || "").toLowerCase().trim();
+  const knownAdminEmails = [
+    "alexfitnesshub@gmail.com", 
+    "muzikworld08@gmail.com", 
+    (process.env.ADMIN_EMAIL || "").toLowerCase().trim()
+  ].filter(Boolean);
+
+  if (decodedEmail && knownAdminEmails.includes(decodedEmail)) {
     console.log(`[Auth Security] Admin user verified via email claim in requireAdmin: ${decoded.email}`);
     req.user = { uid: decoded.uid, email: decoded.email, role: "admin", subscriptionStatus: "premium" };
     return next();
@@ -2136,10 +2143,19 @@ app.get("/api/exercises/custom-media", (req, res) => {
 app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res: any) => {
   let { exerciseId, customMediaUrl, customMediaType } = req.body;
 
-  // Restrict manually uploading GIF/media to alexfitnesshub@gmail.com alone!
-  if (!req.user || req.user.email?.toLowerCase().trim() !== "alexfitnesshub@gmail.com") {
+  // Allow any authenticated administrator or designated admin email to upload custom exercise media/GIFs
+  const userEmail = (req.user?.email || "").toLowerCase().trim();
+  const allowedAdminEmails = [
+    "alexfitnesshub@gmail.com",
+    "muzikworld08@gmail.com",
+    (process.env.ADMIN_EMAIL || "").toLowerCase().trim()
+  ].filter(Boolean);
+
+  const isAuthorizedAdmin = req.user?.role === "admin" || allowedAdminEmails.includes(userEmail);
+
+  if (!req.user || !isAuthorizedAdmin) {
     console.warn(`[Security Infringement Blocked] User with email ${req.user?.email} attempted custom media upload.`);
-    return res.status(403).json({ success: false, error: "Only the principal administrator (alexfitnesshub@gmail.com) is authorized to upload custom GIF/media assets." });
+    return res.status(403).json({ success: false, error: "Only administrators are authorized to upload custom GIF/media assets." });
   }
 
   if (!exerciseId) {
