@@ -6,12 +6,12 @@
   "author": "muzikworld08@gmail.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/muzikmail2-arch/AlexFitnessHub-Premium-Membership"
+    "url": "git+https://github.com/muzikworld08-ship-it/alexfitnesshubgithub"
   },
   "bugs": {
-    "url": "https://github.com/muzikmail2-arch/AlexFitnessHub-Premium-Membership/issues"
+    "url": "https://github.com/muzikworld08-ship-it/alexfitnesshubgithub/issues"
   },
-  "homepage": "https://github.com/muzikmail2-arch/AlexFitnessHub-Premium-Membership#readme",
+  "homepage": "https://github.com/muzikworld08-ship-it/alexfitnesshubgithub#readme",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "npm run clean && vite build && node ./scripts/generate-build-metadata.cjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --sourcemap --outfile=dist/index.js",
