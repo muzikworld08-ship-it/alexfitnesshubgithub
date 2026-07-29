@@ -20,8 +20,7 @@ try {
   const dbId = firebaseConfig.firestoreDatabaseId;
   try {
     db = initializeFirestore(app, {
-      experimentalForceLongPolling: true,
-      experimentalAutoDetectLongPolling: false
+      experimentalAutoDetectLongPolling: true
     }, dbId);
   } catch (e) {
     db = getFirestore(app, dbId);
@@ -39,6 +38,19 @@ try {
   console.error("FATAL ERROR: Firebase initialization failed. Real production mode is required.", error);
   throw error;
 }
+
+// Test connectivity gracefully as mandated by Firebase skill
+async function testConnection() {
+  try {
+    const { doc, getDocFromServer } = await import("firebase/firestore");
+    await getDocFromServer(doc(db, 'test', 'connection')).catch(() => {});
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn("Firestore operating in offline mode. Local cached state will be used.");
+    }
+  }
+}
+testConnection();
 
 export enum OperationType {
   CREATE = 'create',
